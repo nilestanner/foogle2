@@ -4,7 +4,7 @@ const html = fs.readFileSync(path.resolve(__dirname, './index.html'), 'utf8');
 
 document.documentElement.innerHTML = html.toString();
 
-const { formatTime, isAdjacent } = require('./script.js');
+const { formatTime, isAdjacent, findPath } = require('./script.js');
 
 describe('formatTime', () => {
   it('formats 0 seconds as "00:00"', () => {
@@ -77,5 +77,41 @@ describe('isAdjacent', () => {
     expect(isAdjacent(3, 4)).toBe(false);
     // Indices 7 (row 2, col 4) and 8 (row 3, col 1)
     expect(isAdjacent(7, 8)).toBe(false);
+  });
+});
+
+describe('findPath', () => {
+  const board = [
+    'C', 'A', 'T', 'S',
+    'X', 'R', 'E', 'X',
+    'Qu', 'I', 'T', 'X',
+    'X', 'X', 'X', 'C',
+  ];
+
+  it('finds a word through touching dice', () => {
+    expect(findPath(board, 'CARE')).toEqual([0, 1, 5, 6]);
+  });
+
+  it('tries another die when the first one leads nowhere', () => {
+    expect(findPath(board, 'TIE')).toEqual([10, 9, 6]);
+  });
+
+  it('does not use a die twice', () => {
+    expect(findPath(board, 'CAC')).toBeNull();
+  });
+
+  it('does not jump between dice', () => {
+    expect(findPath(board, 'CS')).toBeNull();
+  });
+
+  it('spells Qu a letter at a time', () => {
+    expect(findPath(board, 'Q')).toEqual([8]);
+    expect(findPath(board, 'QU')).toEqual([8]);
+    expect(findPath(board, 'QUIT')).toEqual([8, 9, 10]);
+    expect(findPath(board, 'QI')).toBeNull();
+  });
+
+  it('is empty for no letters', () => {
+    expect(findPath(board, '')).toEqual([]);
   });
 });

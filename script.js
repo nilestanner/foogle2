@@ -24,6 +24,7 @@ const NEW_DICE = [
 const state = {
   board: [], // Array of {letter: string, rotation: number}
   selectedPath: [], // Array of indices [0-15]
+  typed: '', // What has been typed on a keyboard for the current word
   foundWords: new Set(),
   score: 0,
   timeLeft: 180,
@@ -81,6 +82,8 @@ function setupEventListeners() {
   dom.newGameBtn.addEventListener('click', startNewGame);
   dom.submitBtn.addEventListener('click', submitWord);
   dom.rotateBtn.addEventListener('click', rotateBoardView);
+  setupDragging();
+  document.addEventListener('keydown', handleKey);
 
   // Settings Logic
   dom.settingsBtn.addEventListener('click', () => dom.settingsModal.classList.remove('hidden'));
@@ -299,6 +302,10 @@ function renderBoard() {
 function handleCellClick(index) {
   if (!state.isPlaying && state.timeLeft > 0) return; // Paused? or just safety.
   if (!state.isPlaying) return;
+  if (drag.justEnded) { // This click is the end of a drag
+    drag.justEnded = false;
+    return;
+  }
 
   const pathIndex = state.selectedPath.indexOf(index);
 
@@ -337,6 +344,117 @@ function handleCellClick(index) {
   updateSelectionUI();
 }
 
+// --- Spelling by dragging ---
+
+const drag = { start: null, active: false, justEnded: false };
+
+function setupDragging() {
+  dom.gameBoard.addEventListener('pointerdown', (e) => {
+    const die = e.target.closest('.die');
+    drag.justEnded = false;
+    if (die && state.isPlaying) drag.start = Number(die.dataset.index);
+  });
+
+  window.addEventListener('pointermove', (e) => {
+    if (drag.start === null) return;
+    const index = dieAt(e.clientX, e.clientY);
+    if (index === null) return;
+    if (!drag.active) {
+      if (index === drag.start) return;
+      // Leaving the first die is what turns a tap into a drag
+      drag.active = true;
+      state.selectedPath = [drag.start];
+    }
+    dragTo(index);
+  });
+
+  const stop = (submit) => {
+    if (drag.active) {
+      drag.justEnded = true;
+      if (submit && state.isPlaying && state.selectedPath.length > 1) submitWord();
+      else resetSelection();
+    }
+    drag.start = null;
+    drag.active = false;
+  };
+  window.addEventListener('pointerup', () => stop(true));
+  window.addEventListener('pointercancel', () => stop(false));
+}
+
+/** The die whose middle is under a point. The corners don't count, so diagonals are easy to follow. */
+function dieAt(x, y) {
+  const el = document.elementFromPoint(x, y);
+  const die = el && el.closest('.die');
+  if (!die) return null;
+  const box = die.getBoundingClientRect();
+  const fromMiddle = Math.hypot(x - (box.left + box.width / 2), y - (box.top + box.height / 2));
+  return fromMiddle <= box.width * 0.42 ? Number(die.dataset.index) : null;
+}
+
+function dragTo(index) {
+  const path = state.selectedPath;
+  const last = path[path.length - 1];
+  if (index === last) return;
+  if (index === path[path.length - 2]) {
+    path.pop(); // Going back over the trail takes letters off
+  } else if (!path.includes(index) && isAdjacent(last, index)) {
+    path.push(index);
+  } else {
+    return;
+  }
+  updateSelectionUI();
+}
+
+// --- Spelling by typing ---
+
+function handleKey(e) {
+  if (!state.isPlaying || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (document.querySelector('.modal:not(.hidden)')) return;
+
+  if (e.key === 'Enter') {
+    e.preventDefault(); // So it doesn't also press a focused button
+    if (state.selectedPath.length > 0) submitWord();
+  } else if (e.key === 'Escape') {
+    resetSelection();
+  } else if (e.key === 'Backspace') {
+    e.preventDefault();
+    typeWord(state.typed.slice(0, -1));
+  } else if (/^[a-z]$/i.test(e.key)) {
+    typeWord(state.typed + e.key.toUpperCase());
+  }
+}
+
+function typeWord(text) {
+  const path = findPath(state.board.map(cell => cell.letter), text);
+  if (!path) {
+    showToast(`Can't make ${text} here`, 'error');
+    return;
+  }
+  state.selectedPath = path;
+  updateSelectionUI();
+  state.typed = text;
+}
+
+/**
+ * The first path of touching dice that spells the text, or null if there isn't one.
+ * A Q on its own matches the Qu die, so the word can still be typed a letter at a time.
+ */
+function findPath(letters, text) {
+  const faces = letters.map(letter => letter.toUpperCase());
+  const search = (rest, path) => {
+    if (rest === '') return path;
+    for (let i = 0; i < faces.length; i++) {
+      if (path.includes(i)) continue;
+      if (path.length > 0 && !isAdjacent(path[path.length - 1], i)) continue;
+      const fits = rest.startsWith(faces[i]) || (rest === 'Q' && faces[i] === 'QU');
+      const found = fits && search(rest.slice(faces[i].length), [...path, i]);
+      if (found) return found;
+    }
+    return null;
+  };
+  return search(text.toUpperCase(), []);
+}
+
 function isAdjacent(idx1, idx2) {
   const x1 = idx1 % 4;
   const y1 = Math.floor(idx1 / 4);
@@ -368,6 +486,7 @@ function updateSelectionUI() {
     }
   }
 
+  state.typed = word.toUpperCase();
   dom.currentWord.textContent = word;
   dom.submitBtn.disabled = word.length < state.settings.minLength;
 }
@@ -465,5 +584,5 @@ if (typeof process === 'undefined' || process.env.NODE_ENV !== 'test') {
 }
 
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { formatTime, isAdjacent };
+  module.exports = { formatTime, isAdjacent, findPath };
 }

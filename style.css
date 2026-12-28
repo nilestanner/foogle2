@@ -148,6 +148,7 @@ header {
   width: 100%;
   aspect-ratio: 1;
   perspective: 1000px;
+  touch-action: none; /* Dragging spells a word instead of scrolling */
   transition: transform 0.5s cubic-bezier(0.4, 0.0, 0.2, 1);
 }
 
