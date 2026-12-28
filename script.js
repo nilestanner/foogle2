@@ -66,6 +66,8 @@ async function init() {
   applyTheme(state.settings.theme);
 
   // Load Dictionary
+  dom.currentWord.textContent = 'Loading words…';
+  dom.newGameBtn.disabled = true;
   try {
     const response = await fetch('words_alpha.txt');
     if (!response.ok) throw new Error('Failed to load dictionary');
@@ -77,6 +79,7 @@ async function init() {
     alert("Error loading dictionary. Game logic may fail.");
   }
 
+  dom.newGameBtn.disabled = false;
   setupEventListeners();
   startNewGame();
 }
