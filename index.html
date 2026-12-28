@@ -62,7 +62,7 @@
 
       <div class="action-buttons">
         <button id="submit-word-btn" class="primary-btn" disabled>Submit Word</button>
-        <button id="new-game-btn" class="secondary-btn">New Game</button>
+        <button id="new-game-btn" class="secondary-btn">End Round</button>
       </div>
 
       <div class="found-words-list">
@@ -129,6 +129,22 @@
       </ul>
       <div class="modal-actions">
         <button id="close-scores-btn" class="primary-btn">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- End of Round Modal -->
+  <div id="round-modal" class="modal hidden">
+    <div class="modal-content">
+      <h2>Round Over</h2>
+      <p id="round-score"></p>
+      <div id="missed-section">
+        <h3 id="missed-heading">Words you missed</h3>
+        <div id="missed-words" class="words-scroll-area"></div>
+      </div>
+      <div class="modal-actions">
+        <button id="close-round-btn" class="secondary-btn">See Board</button>
+        <button id="play-again-btn" class="primary-btn">Play Again</button>
       </div>
     </div>
   </div>
