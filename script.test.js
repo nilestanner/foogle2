@@ -4,7 +4,7 @@ const html = fs.readFileSync(path.resolve(__dirname, './index.html'), 'utf8');
 
 document.documentElement.innerHTML = html.toString();
 
-const { formatTime, isAdjacent, findPath } = require('./script.js');
+const { formatTime, isAdjacent, findPath, findAllWords } = require('./script.js');
 
 describe('formatTime', () => {
   it('formats 0 seconds as "00:00"', () => {
@@ -113,5 +113,23 @@ describe('findPath', () => {
 
   it('is empty for no letters', () => {
     expect(findPath(board, '')).toEqual([]);
+  });
+});
+
+describe('findAllWords', () => {
+  const board = [
+    'C', 'A', 'T', 'S',
+    'X', 'R', 'E', 'X',
+    'Qu', 'I', 'T', 'X',
+    'X', 'X', 'X', 'C',
+  ];
+  const dictionary = new Set(['CAT', 'CATS', 'QUIT', 'IT', 'DOG', 'CACTI', 'TRIQ', 'EAR']);
+
+  it('lists the words on the board, longest first', () => {
+    expect(findAllWords(board, dictionary, 3)).toEqual(['CATS', 'QUIT', 'CAT', 'EAR']);
+  });
+
+  it('keeps to the minimum length', () => {
+    expect(findAllWords(board, dictionary, 4)).toEqual(['CATS', 'QUIT']);
   });
 });

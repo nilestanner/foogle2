@@ -54,6 +54,9 @@ const dom = {
   settingsModal: document.getElementById('settings-modal'),
   closeSettingsBtn: document.getElementById('close-settings-btn'),
   highScoreBtn: document.getElementById('high-score-btn'),
+  roundModal: document.getElementById('round-modal'),
+  playAgainBtn: document.getElementById('play-again-btn'),
+  closeRoundBtn: document.getElementById('close-round-btn'),
 };
 
 // --- Initialization ---
@@ -79,7 +82,12 @@ async function init() {
 }
 
 function setupEventListeners() {
-  dom.newGameBtn.addEventListener('click', startNewGame);
+  dom.newGameBtn.addEventListener('click', () => (state.isPlaying ? endGame() : startNewGame()));
+  dom.playAgainBtn.addEventListener('click', () => {
+    dom.roundModal.classList.add('hidden');
+    startNewGame();
+  });
+  dom.closeRoundBtn.addEventListener('click', () => dom.roundModal.classList.add('hidden'));
   dom.submitBtn.addEventListener('click', submitWord);
   dom.rotateBtn.addEventListener('click', rotateBoardView);
   setupDragging();
@@ -151,6 +159,7 @@ function startNewGame() {
   state.foundWords.clear();
   state.selectedPath = [];
   state.isPlaying = true;
+  dom.newGameBtn.textContent = 'End Round';
   state.timeLeft = state.settings.timerDuration;
 
   // Check if unlimited time
@@ -182,8 +191,49 @@ function formatTime(seconds) {
 function endGame() {
   clearInterval(state.timerInterval);
   state.isPlaying = false;
-  showToast(`Time's up! Final Score: ${state.score}`, 'success');
-  saveHighScore(state.score);
+  resetSelection();
+  dom.newGameBtn.textContent = 'New Game';
+  if (state.score > 0) saveHighScore(state.score);
+  showRoundSummary();
+}
+
+const MISSED_WORDS_SHOWN = 60;
+
+function showRoundSummary() {
+  const found = [...state.foundWords].map(word => word.toUpperCase());
+  const all = findAllWords(state.board.map(cell => cell.letter), state.dictionary, state.settings.minLength);
+  const missed = all.filter(word => !found.includes(word));
+
+  document.getElementById('round-score').textContent =
+    `${state.score} ${state.score === 1 ? 'point' : 'points'} from ${found.length} of ${all.length} words`;
+  document.getElementById('missed-heading').textContent =
+    missed.length > MISSED_WORDS_SHOWN ? `Longest words you missed` : 'Words you missed';
+  const list = document.getElementById('missed-words');
+  list.replaceChildren(...missed.slice(0, MISSED_WORDS_SHOWN).map(word => {
+    const tag = document.createElement('span');
+    tag.className = 'found-word-tag';
+    tag.textContent = `${word} (${calculateScore(word)})`;
+    return tag;
+  }));
+  document.getElementById('missed-section').hidden = missed.length === 0;
+  dom.roundModal.classList.remove('hidden');
+}
+
+/** Every dictionary word on the board, longest first. */
+function findAllWords(letters, dictionary, minLength) {
+  const onBoard = new Set(letters.join('').toUpperCase());
+  const words = [];
+  for (const word of dictionary) {
+    if (word.length < minLength) continue;
+    let possible = true;
+    for (const letter of word) {
+      if (!onBoard.has(letter)) { possible = false; break; }
+    }
+    // A path can end on the Qu die for a word ending in Q, so check what it really spells
+    const path = possible && findPath(letters, word);
+    if (path && path.map(i => letters[i].toUpperCase()).join('') === word) words.push(word);
+  }
+  return words.sort((a, b) => b.length - a.length || a.localeCompare(b));
 }
 
 function saveHighScore(score) {
@@ -372,7 +422,7 @@ function setupDragging() {
     if (drag.active) {
       drag.justEnded = true;
       if (submit && state.isPlaying && state.selectedPath.length > 1) submitWord();
-      else resetSelection();
+      resetSelection();
     }
     drag.start = null;
     drag.active = false;
@@ -584,5 +634,5 @@ if (typeof process === 'undefined' || process.env.NODE_ENV !== 'test') {
 }
 
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { formatTime, isAdjacent, findPath };
+  module.exports = { formatTime, isAdjacent, findPath, findAllWords };
 }
